@@ -28,7 +28,7 @@
 
 ### Windows
 
-1. 下载本项目（Code → Download ZIP）并解压，或 `git clone`。
+1. 下载本项目（[Download ZIP](https://github.com/zhangfang-xs/daizhang-desk/archive/refs/heads/main.zip)）并解压，或 `git clone https://github.com/zhangfang-xs/daizhang-desk.git`。
 2. 在项目文件夹里打开 PowerShell，运行：
 
    ```powershell
