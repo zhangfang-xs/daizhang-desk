@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "_macros.html" import task_rows %}
+{% block title %}看板 · {{ wm.label }} · 代账月结工作台{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="btn" href="/board?month={{ prev }}" title="上个月">‹</a>
+  <h1>{{ wm.label }} 申报月</h1>
+  <a class="btn" href="/board?month={{ next }}" title="下个月">›</a>
+  <span class="muted">申报截止 {{ deadline.date | md }}
+    <span class="tag {{ deadline.source }}">{{ '官方' if deadline.is_official else '推算' }}</span>
+    {% if deadline.note %}<span class="faint small">{{ deadline.note }}</span>{% endif %}
+  </span>
+  <span class="spacer"></span>
+  <form method="post" action="/board/generate" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ wm }}">
+    <button title="按客户配置补齐本月清单，已有的不变">生成本月清单</button>
+  </form>
+  <a class="btn" href="/export?month={{ wm }}">导出 Excel</a>
+</div>
+
+<div class="panel" style="padding:12px 16px">
+  <form class="filters" method="get" action="/board">
+    <input type="hidden" name="month" value="{{ wm }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="搜客户名称或编号">
+    {% if user.is_admin %}
+    <select name="owner"><option value="0">全部会计</option>
+      {% for o in owners %}<option value="{{ o.id }}" {{ 'selected' if o.id == owner }}>{{ o.display_name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <select name="type"><option value="">全部类型</option>
+      {% for k, v in taxpayer_types.items() %}<option value="{{ k }}" {{ 'selected' if k == type }}>{{ v }}</option>{% endfor %}
+    </select>
+    <label><input type="checkbox" name="alert" value="1" {{ 'checked' if alert }}> 只看红黄</label>
+    <button>筛选</button>
+    <span class="spacer" style="flex:1"></span>
+    <span class="summary">
+      <span class="pill red">紧急 {{ counts.red }}</span>
+      <span class="pill yellow">临近 {{ counts.yellow }}</span>
+      <span class="pill grey">未到期 {{ counts.grey }}</span>
+      <span class="pill green">已完成 {{ counts.green }}</span>
+    </span>
+  </form>
+</div>
+
+{% if team %}
+<div class="panel" style="padding:12px 16px">
+  <div class="table-wrap" style="border:none">
+  <table class="grid team">
+    <tr><th>会计</th><th>客户</th><th>本月完成</th><th></th><th>逾期未完成</th></tr>
+    {% for t in team %}
+    <tr>
+      <td class="nowrap">{{ t.name }}</td><td>{{ t.clients }} 户</td>
+      <td class="nowrap">{{ t.done }}/{{ t.total }}（{{ t.rate }}%）</td>
+      <td style="width:40%"><div class="bar"><span style="width:{{ t.rate }}%"></span></div></td>
+      <td>{% if t.overdue %}<span style="color:var(--red)">{{ t.overdue }} 项</span>{% else %}<span class="faint">无</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% endif %}
+
+{% if rows %}
+<div class="board">
+  <div class="board-head">
+    <div>客户</div>{% for cat in categories %}<div>{{ CATEGORY_NAMES[cat] }}</div>{% endfor %}<div>最近截止</div>
+  </div>
+  {% for r in rows %}
+  <details class="board-row tabs-anchor" id="c{{ r.client.id }}">
+    <summary>
+      <div class="cname"><span class="dot {{ r.color if r.color != 'none' else 'grey' }}"></span>{{ r.client.display_name }}<small>{{ r.client.code }}{% if user.is_admin and r.client.owner %} · {{ r.client.owner.display_name }}{% endif %}</small></div>
+      {% for cat in categories %}{% set cell = r.cells[cat] %}
+      <div>{% if cell.total %}<span class="pill {{ cell.color }}" title="{{ CATEGORY_NAMES[cat] }}">{{ CATEGORY_NAMES[cat] }} {{ cell.done }}/{{ cell.total }}</span>{% else %}<span class="pill none">—</span>{% endif %}</div>
+      {% endfor %}
+      <div class="next small">{% if r.next_due %}<span class="m-only faint">最近截止 </span>{{ r.next_due | md }}{% else %}<span class="faint">都已完成</span>{% endif %}</div>
+    </summary>
+    <div class="board-detail">
+      {% if r.all_tasks %}{{ task_rows(r.all_tasks, csrf, back, statuses) }}{% else %}<p class="muted">本月没有事项。</p>{% endif %}
+      <div class="bulk-bar">
+        <span class="small faint">一键完成：</span>
+        {% for cat in categories %}{% if r.cells[cat].total and r.cells[cat].done < r.cells[cat].total %}
+        <form method="post" action="/clients/{{ r.client.id }}/bulk" class="inline" data-confirm="把 {{ r.client.display_name }} 本月的「{{ CATEGORY_NAMES[cat] }}」全部标为已完成？">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ wm }}">
+          <input type="hidden" name="category" value="{{ cat }}"><input type="hidden" name="status" value="done"><input type="hidden" name="next" value="{{ back }}">
+          <button class="sm">{{ CATEGORY_NAMES[cat] }}</button>
+        </form>{% endif %}{% endfor %}
+        <span class="spacer" style="flex:1"></span>
+        <a class="small" href="/clients/{{ r.client.id }}?month={{ wm }}">客户详情、资料和上传链接 →</a>
+      </div>
+    </div>
+  </details>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel empty">
+  {% if not has_tasks %}{{ wm.label }} 还没有清单。点右上角“生成本月清单”，或先去<a href="/clients">客户</a>页添加客户。
+  {% else %}没有符合条件的客户。{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+// 改状态后留在原处并保持展开
+(function () {
+  var id = location.hash.slice(1);
+  if (id) { var d = document.getElementById(id); if (d && d.tagName === 'DETAILS') d.open = true; }
+})();
+</script>
+{% endblock %}

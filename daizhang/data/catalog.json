@@ -1,0 +1,49 @@
+{
+  "tax_kinds": [
+    {"code": "vat", "name": "增值税", "periods": ["month", "quarter"], "due_rule": "deadline"},
+    {"code": "surtax", "name": "附加税费", "periods": ["month", "quarter"], "due_rule": "deadline"},
+    {"code": "iit", "name": "个人所得税（扣缴）", "periods": ["month"], "due_rule": "deadline"},
+    {"code": "cit_q", "name": "企业所得税（季度预缴）", "periods": ["quarter"], "due_rule": "deadline"},
+    {"code": "stamp", "name": "印花税", "periods": ["quarter", "month"], "due_rule": "deadline"},
+    {"code": "fin_report", "name": "财务报表报送", "periods": ["month", "quarter"], "due_rule": "deadline"},
+    {"code": "cit_y", "name": "企业所得税年度汇算", "periods": ["year"], "due_rule": "fixed:05-31", "annual_month": 5},
+    {"code": "iit_y", "name": "个税经营所得汇算", "periods": ["year"], "due_rule": "fixed:03-31", "annual_month": 3}
+  ],
+  "doc_kinds": [
+    {"code": "bank", "name": "银行流水"},
+    {"code": "invoice_in", "name": "进项发票"},
+    {"code": "invoice_out", "name": "销项发票"},
+    {"code": "payroll", "name": "工资表"},
+    {"code": "other", "name": "其他资料"}
+  ],
+  "templates": [
+    {
+      "code": "small_q",
+      "name": "小规模纳税人（按季）",
+      "taxpayer_type": "small",
+      "taxes": [["vat", "quarter"], ["surtax", "quarter"], ["iit", "month"], ["cit_q", "quarter"], ["stamp", "quarter"], ["fin_report", "quarter"], ["cit_y", "year"]],
+      "docs": ["bank", "invoice_in", "invoice_out", "payroll"]
+    },
+    {
+      "code": "small_m",
+      "name": "小规模纳税人（按月）",
+      "taxpayer_type": "small",
+      "taxes": [["vat", "month"], ["surtax", "month"], ["iit", "month"], ["cit_q", "quarter"], ["stamp", "quarter"], ["fin_report", "quarter"], ["cit_y", "year"]],
+      "docs": ["bank", "invoice_in", "invoice_out", "payroll"]
+    },
+    {
+      "code": "general",
+      "name": "一般纳税人",
+      "taxpayer_type": "general",
+      "taxes": [["vat", "month"], ["surtax", "month"], ["iit", "month"], ["cit_q", "quarter"], ["stamp", "quarter"], ["fin_report", "month"], ["cit_y", "year"]],
+      "docs": ["bank", "invoice_in", "invoice_out", "payroll"]
+    },
+    {
+      "code": "individual",
+      "name": "个体工商户",
+      "taxpayer_type": "individual",
+      "taxes": [["vat", "quarter"], ["surtax", "quarter"], ["iit", "month"], ["iit_y", "year"]],
+      "docs": ["bank", "invoice_in", "invoice_out"]
+    }
+  ]
+}

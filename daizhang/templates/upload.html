@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}上传资料{% endblock %}
+{% block main_class %}upload-page{% endblock %}
+{% block content %}
+{% if problem %}
+<div class="panel">
+  <h1>{{ problem }}</h1>
+  <p class="muted">请联系为您记账的会计，重新获取上传链接。</p>
+</div>
+{% else %}
+<div class="panel">
+  <h1>{{ client_name }}</h1>
+  <p class="muted" style="margin:4px 0 0">{{ belong }}资料上传{% if firm_name %} · {{ firm_name }}{% endif %}</p>
+</div>
+
+{% for kind, msg in results %}<div class="flash {{ kind }}">{{ msg }}</div>{% endfor %}
+
+{% if missing %}
+<div class="panel">
+  <h2>本月还缺</h2>
+  <ul class="checklist">{% for t in missing %}<li>{{ t.title.replace('催资料：', '') }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="panel">
+  <h2>上传</h2>
+  <form method="post" action="/u/{{ token }}" enctype="multipart/form-data" id="upform">
+    <div class="field"><label for="dk">这是哪类资料</label>
+      <select id="dk" name="doc_kind" required>
+        {% for d in doc_kinds %}<option value="{{ d.code }}">{{ d.name }}</option>{% endfor %}
+      </select></div>
+    <div class="field drop" style="margin-top:12px"><label for="files">选择文件（可多选，手机可直接拍照）</label>
+      <input id="files" type="file" name="files" multiple required accept="{{ accept }},image/*">
+      <span class="hint">支持 PDF、OFD、图片、Excel、Word、压缩包等，单个不超过 {{ max_mb }} MB</span></div>
+    <div class="field" style="margin-top:12px"><label for="note">备注（选填）</label><input id="note" type="text" name="note" maxlength="300"></div>
+    <div class="actions"><button class="primary" id="upbtn">上传</button></div>
+  </form>
+</div>
+
+{% if uploaded %}
+<div class="panel">
+  <h2>这个链接已收到</h2>
+  <ul class="checklist">{% for d in uploaded %}<li>{{ d.original_name }} <span class="faint small">{{ d.uploaded_at | dt }}</span></li>{% endfor %}</ul>
+</div>
+{% endif %}
+<p class="small faint" style="text-align:center">链接 {{ expires | dt }} 前有效 · 代账月结工作台</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+var f = document.getElementById('upform');
+if (f) f.addEventListener('submit', function () { var b = document.getElementById('upbtn'); b.disabled = true; b.textContent = '正在上传…'; });
+</script>
+{% endblock %}

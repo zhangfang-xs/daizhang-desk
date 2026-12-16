@@ -1,0 +1,38 @@
+{% macro due(tv) -%}
+  {%- set t = tv.task -%}
+  <span class="nowrap">{{ t.due_date | md }}</span>
+  {%- if t.status not in ('done', 'na') -%}
+    {%- if tv.days_left < 0 %} <span class="small" style="color:var(--red)">已过期</span>
+    {%- elif tv.days_left == 0 %} <span class="small" style="color:var(--red)">今天</span>
+    {%- else %} <span class="small faint">还剩 {{ tv.days_left }} 个工作日</span>{% endif -%}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro status_form(t, csrf, back, statuses) -%}
+<form method="post" action="/tasks/{{ t.id }}/status" class="status-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="next" value="{{ back }}">
+  <select name="status" aria-label="状态">
+    {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == t.status }}>{{ STATUS_NAMES[s] }}</option>{% endfor %}
+  </select>
+  <input type="text" name="note" value="{{ t.note }}" placeholder="备注" aria-label="备注">
+  <button class="sm">保存</button>
+  {% if t.status not in ('done', 'na') %}<button class="sm primary" name="status" value="done">完成</button>{% endif %}
+</form>
+{%- endmacro %}
+
+{% macro task_rows(tasks, csrf, back, statuses, show_client=False) -%}
+<table class="task-list">
+  {% for tv in tasks %}{% set t = tv.task %}
+  <tr>
+    <td class="cat">{{ CATEGORY_NAMES[t.category] }}</td>
+    {% if show_client %}<td><a href="/clients/{{ t.client_id }}">{{ t.client.display_name }}</a></td>{% endif %}
+    <td><span class="dot {{ tv.color }}"></span>{{ t.title }} <span class="faint small">{{ belong_label(t.belong_period) }}</span></td>
+    <td class="nowrap">{{ due(tv) }}</td>
+    <td>{{ status_form(t, csrf, back, statuses) }}
+      {% if t.done_at %}<span class="faint small">{{ t.finisher.display_name if t.finisher else '' }} {{ t.done_at | dt }}</span>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{%- endmacro %}

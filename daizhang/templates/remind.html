@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}催资料 · {{ wm.label }} · 代账月结工作台{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="btn" href="/remind?month={{ prev }}">‹</a>
+  <h1>{{ wm.label }} 催资料</h1>
+  <a class="btn" href="/remind?month={{ next }}">›</a>
+  <span class="muted">{{ pending | length }} 户资料没齐</span>
+  <span class="spacer"></span>
+  {% if pending %}
+  <form method="post" action="/remind/texts" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ wm }}">
+    <button>全部生成文案</button>
+  </form>
+  <form method="post" action="/remind/email" class="inline" data-confirm="给所有填了联系邮箱、资料没齐的客户发催资料邮件？">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ wm }}">
+    <button class="primary">有邮箱的全部发邮件</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="panel small" style="padding:10px 16px">
+  自动催资料：{% if auto_on %}已开，每月 {{ remind_days }} 日（遇非工作日顺延）给开了自动催的客户发邮件{% else %}未开{% endif %}{% if user.is_admin %}，<a href="/settings#remind">去设置</a>{% endif %}。
+  {% if local_base %}<span style="color:var(--yellow)">现在的链接是本机地址，客户打不开；要发给客户需先部署到外网并填写对外访问地址。</span>{% endif %}
+</div>
+
+{% if pending %}
+<div class="panel">
+  {% for p in pending %}{% set c = p.client %}{% set log = last.get(c.id) %}
+  <div class="remind-row">
+    <div class="head">
+      <strong><a href="/clients/{{ c.id }}?month={{ wm }}#remind">{{ c.display_name }}</a></strong>
+      <span class="faint small">{{ c.code }}{% if c.owner %} · {{ c.owner.display_name }}{% endif %}</span>
+      <span>缺：{{ p.names | join('、') }}</span>
+      <span class="small {{ 'faint' if p.due >= today }}" {% if p.due < today %}style="color:var(--red)"{% endif %}>截止 {{ p.due | md }}</span>
+      <span class="spacer" style="flex:1"></span>
+      <span class="small faint">{% if log %}{{ log.sent_at | dt }} {{ '已发邮件' if log.status == 'sent' else '发送失败' }}{% elif c.contact_email %}{{ c.contact_email }}{% else %}没填邮箱{% endif %}</span>
+      <form method="post" action="/remind/texts" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ wm }}"><input type="hidden" name="client_id" value="{{ c.id }}">
+        <button class="sm">文案</button>
+      </form>
+      <form method="post" action="/remind/email" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ wm }}"><input type="hidden" name="client_id" value="{{ c.id }}">
+        <button class="sm" {{ 'disabled' if not c.contact_email }}>发邮件</button>
+      </form>
+    </div>
+    {% if texts.get(c.id | string) %}
+    <textarea id="rt{{ c.id }}" class="remind-text" readonly style="margin-top:8px">{{ texts[c.id | string] }}</textarea>
+    <button type="button" class="sm" data-copy="rt{{ c.id }}">复制</button>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel empty">{{ wm.label }}所有客户的资料都齐了。</div>
+{% endif %}
+{% endblock %}

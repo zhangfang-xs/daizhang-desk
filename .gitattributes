@@ -1,0 +1,6 @@
+*.ps1 text eol=crlf
+*.ico binary
+*.py text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.md text eol=lf

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}登录 · 代账月结工作台{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<div class="panel">
+  <h1>代账月结工作台</h1>
+  <p class="muted">{{ firm_name or "请登录" }}</p>
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="field"><label for="u">用户名</label><input id="u" type="text" name="username" autocomplete="username" required autofocus></div>
+    <div class="field"><label for="p">密码</label><input id="p" type="password" name="password" autocomplete="current-password" required></div>
+    <div class="actions"><button class="primary" type="submit">登录</button></div>
+  </form>
+  {% if first_run %}
+  <p class="note small" style="margin-top:16px">第一次使用：管理员账号是 admin，初始密码在数据目录的“初始管理员密码.txt”里（{{ data_dir }}）。登录后会要求改密码，改完这个文件会自动删除。</p>
+  {% endif %}
+</div>
+{% endblock %}

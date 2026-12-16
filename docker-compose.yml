@@ -1,0 +1,13 @@
+services:
+  daizhang:
+    build: .
+    image: daizhang-desk:latest
+    container_name: daizhang-desk
+    restart: unless-stopped
+    ports:
+      - "8790:8790"
+    environment:
+      # 对外访问地址，客户上传链接会用它，例如 https://desk.example.com
+      DAIZHANG_BASE_URL: ""
+    volumes:
+      - ./data:/data

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}新建客户 · 代账月结工作台{% endblock %}
+{% block content %}
+{% set f = form or {} %}
+<div class="page-head"><h1>新建客户</h1></div>
+<div class="panel">
+  <form method="post" action="/clients/new">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="form-grid">
+      <div class="field"><label>客户名称 *</label><input type="text" name="name" value="{{ f.name }}" required></div>
+      <div class="field"><label>简称</label><input type="text" name="short_name" value="{{ f.short_name }}"><span class="hint">看板上显示简称</span></div>
+      <div class="field"><label>编号</label><input type="text" name="code" value="{{ f.code }}" placeholder="留空自动编号"></div>
+      <div class="field"><label>统一社会信用代码</label><input type="text" name="credit_code" value="{{ f.credit_code }}"></div>
+      <div class="field"><label>税种模板 *</label>
+        <select name="template" required>
+          {% for t in templates %}<option value="{{ t.code }}" {{ 'selected' if f.template == t.code }}>{{ t.name }}</option>{% endfor %}
+        </select>
+        <span class="hint">带出税种和要催的资料，建好后可逐项增删</span></div>
+      {% if user.is_admin %}
+      <div class="field"><label>负责会计</label>
+        <select name="owner_user_id"><option value="">暂不分配</option>
+          {% for o in owners %}<option value="{{ o.id }}" {{ 'selected' if (f.owner_user_id | string) == (o.id | string) or (not f and o.id == user.id) }}>{{ o.display_name }}</option>{% endfor %}
+        </select></div>
+      {% endif %}
+      <div class="field"><label>联系人</label><input type="text" name="contact_name" value="{{ f.contact_name }}"></div>
+      <div class="field"><label>联系电话</label><input type="text" name="contact_phone" value="{{ f.contact_phone }}"></div>
+      <div class="field"><label>联系邮箱</label><input type="email" name="contact_email" value="{{ f.contact_email }}"></div>
+      <div class="field"><label>&nbsp;</label><label><input type="checkbox" name="remind_enabled" value="1" {{ 'checked' if f.remind_enabled }}> 自动催资料（发到联系邮箱）</label></div>
+      <div class="field"><label>开始服务的申报月</label><input type="month" name="service_start" value="{{ f.service_start or this_month }}"><span class="hint">从这个月起生成清单</span></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label>备注</label><textarea name="notes">{{ f.notes }}</textarea></div>
+    <div class="actions"><button class="primary">保存</button><a class="btn" href="/clients">取消</a></div>
+  </form>
+</div>
+{% endblock %}

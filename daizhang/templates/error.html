@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · 代账月结工作台{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<div class="panel">
+  <h1>{{ message }}</h1>
+  <p class="muted">错误代码 {{ code }}</p>
+  <div class="actions"><a class="btn" href="javascript:history.back()">返回上一页</a><a class="btn" href="/board">回到看板</a></div>
+</div>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}客户 · 代账月结工作台{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>客户</h1><span class="muted">{{ clients | length }} 户</span>
+  <span class="spacer"></span>
+  <a class="btn" href="/clients/import">批量导入</a>
+  <a class="btn" href="/clients/export.xlsx">导出客户清单</a>
+  <a class="btn btn-primary" href="/clients/new">新建客户</a>
+</div>
+<div class="panel" style="padding:12px 16px">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" placeholder="名称、编号或联系人">
+    <select name="status">
+      <option value="">全部状态</option>
+      <option value="active" {{ 'selected' if status == 'active' }}>服务中</option>
+      <option value="paused" {{ 'selected' if status == 'paused' }}>已暂停</option>
+    </select>
+    <button>筛选</button>
+  </form>
+</div>
+{% if clients %}
+<div class="table-wrap">
+<table class="grid">
+  <tr><th>编号</th><th>名称</th><th>类型</th><th>模板</th><th>负责会计</th><th>联系人</th><th>状态</th></tr>
+  {% for c in clients %}
+  <tr>
+    <td class="nowrap">{{ c.code }}</td>
+    <td><a href="/clients/{{ c.id }}">{{ c.name }}</a></td>
+    <td class="nowrap">{{ taxpayer_types.get(c.taxpayer_type, c.taxpayer_type) }}</td>
+    <td class="nowrap muted">{{ templates.get(c.template_code, '') }}</td>
+    <td class="nowrap">{{ c.owner.display_name if c.owner else '—' }}</td>
+    <td>{{ c.contact_name }} <span class="faint">{{ c.contact_phone }}</span></td>
+    <td class="nowrap">{% if c.status == 'active' %}服务中{% else %}<span class="faint">已暂停</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% else %}
+<div class="panel empty">还没有客户。<a href="/clients/new">新建第一个客户</a>，或用 <a href="/clients/import">Excel 批量导入</a>。</div>
+{% endif %}
+{% endblock %}

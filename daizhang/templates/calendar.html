@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}征期日历 {{ year }} · 代账月结工作台{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="btn" href="/calendar?year={{ year - 1 }}">‹</a>
+  <h1>{{ year }} 年征期日历</h1>
+  <a class="btn" href="/calendar?year={{ year + 1 }}">›</a>
+  <span class="spacer"></span>
+  <a class="btn" href="/calendar/{{ year }}.json">下载本年数据</a>
+</div>
+{% if not known %}
+<div class="flash error">还没有 {{ year }} 年的节假日数据，下面的推算只考虑了周末。国务院公布节假日安排后，请在页面底部导入。</div>
+{% endif %}
+<div class="panel">
+  <p class="muted small" style="margin-top:0">每月申报截止日以国家税务总局当年通知为准（标“官方”）；没有官方数据的月份按节假日推算（标“推算”）。推算方法：当月 1～15 日内连续 3 天以上的法定假日有几天，就从 15 日起顺延几个工作日；15 日不是工作日的顺延到下一个工作日。</p>
+  <div class="table-wrap">
+  <table class="grid cal-grid">
+    <tr><th>月份</th><th>申报截止日</th><th>来源</th><th>推算值</th>{% if user.is_admin %}<th>修改为官方值</th>{% endif %}</tr>
+    {% for m in months %}
+    <tr>
+      <td class="month">{{ m.month }} 月</td>
+      <td class="nowrap"><strong>{{ m.deadline.date | ymd }}</strong> <span class="faint small">周{{ '一二三四五六日'[m.deadline.date.weekday()] }}</span></td>
+      <td><span class="tag {{ m.deadline.source }}">{{ '官方' if m.deadline.is_official else '推算' }}</span>
+        <span class="faint small">{{ m.source if m.deadline.is_official else m.deadline.note }}</span></td>
+      <td class="nowrap {{ 'faint' if m.computed == m.deadline.date }}">{{ m.computed | ymd }}{% if m.deadline.is_official and m.computed != m.deadline.date %} <span class="small" style="color:var(--yellow)">与官方不同</span>{% endif %}</td>
+      {% if user.is_admin %}
+      <td>
+        <form method="post" action="/calendar/deadline" class="filters">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ m.month }}">
+          <input type="date" name="deadline" value="{{ m.deadline.date | ymd if m.deadline.is_official else '' }}">
+          <input type="text" name="source" placeholder="文号，如 税总办征科函〔2026〕x号" value="{{ m.source }}" style="width:220px">
+          <button class="sm">保存</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% if user.is_admin %}<p class="small faint">日期留空再保存，即改回推算值。改动后本月和下月未完成事项的截止日会同步更新。</p>{% endif %}
+</div>
+
+<div class="panel">
+  <h2>{{ year }} 年节假日和调休</h2>
+  {% if holidays %}
+  <div class="table-wrap">
+  <table class="grid">
+    <tr><th>名称</th><th>日期</th><th>天数</th><th>依据</th></tr>
+    {% for h in holidays %}
+    <tr>
+      <td>{{ h.name }}</td>
+      <td class="nowrap">{{ h.start | ymd }}{% if h.end != h.start %} 至 {{ h.end | ymd }}{% endif %}</td>
+      <td>{% if h.kind == 'holiday' %}放假 {{ (h.end - h.start).days + 1 }} 天{% else %}上班{% endif %}</td>
+      <td class="faint small">{{ h.source }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}<p class="muted">没有数据。</p>{% endif %}
+</div>
+
+{% if user.is_admin %}
+<div class="panel">
+  <h2>导入节假日、官方征期</h2>
+  <p class="small muted">JSON 格式与“下载本年数据”相同。默认只补没有的数据；勾选“覆盖”会替换该年已有的节假日和官方征期。</p>
+  <form method="post" action="/calendar/import" enctype="multipart/form-data" class="filters">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="file" name="file" accept=".json,application/json" required>
+    <label><input type="checkbox" name="overwrite" value="1"> 覆盖</label>
+    <button>导入</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

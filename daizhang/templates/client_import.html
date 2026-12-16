@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}批量导入客户 · 代账月结工作台{% endblock %}
+{% block content %}
+<div class="page-head"><h1>批量导入客户</h1><span class="spacer"></span><a class="btn" href="/clients">返回客户列表</a></div>
+
+<div class="panel">
+  <ol style="margin:0 0 12px; padding-left:20px">
+    <li><a href="/clients/import/template.xlsx">下载导入模板</a>，按“填写说明”页填好（示例行要删掉）。</li>
+    <li>上传后先检查，有问题会逐行列出；全部没问题才能导入。</li>
+    <li>导入后本月和下月清单自动生成。{% if not user.is_admin %}你导入的客户都归你负责。{% endif %}</li>
+  </ol>
+  <form method="post" action="/clients/import" enctype="multipart/form-data" class="filters">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="file" name="file" accept=".xlsx" required>
+    <button class="primary">上传并检查</button>
+  </form>
+</div>
+
+{% if rows is not none %}
+<div class="panel">
+  <h2>检查结果：共 {{ rows | length }} 行{% if bad %}，<span style="color:var(--red)">{{ bad }} 行有问题</span>{% endif %}</h2>
+  {% if rows and not bad %}
+  <form method="post" action="/clients/import/confirm" style="margin-bottom:12px">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token }}">
+    <button class="primary">确认导入 {{ rows | length }} 户</button>
+  </form>
+  {% elif bad %}
+  <p class="muted">请改好下面标红的行后重新上传。</p>
+  {% else %}
+  <p class="muted">表里没有数据。</p>
+  {% endif %}
+  {% if rows %}
+  <div class="table-wrap">
+  <table class="grid">
+    <tr><th>行</th><th>客户名称</th><th>编号</th><th>模板</th><th>负责会计</th><th>联系邮箱</th><th>开始</th><th>自动催</th><th>问题</th></tr>
+    {% for r in rows %}
+    <tr class="{{ 'err-row' if not r.ok }}">
+      <td>{{ r.line }}</td><td>{{ r.values.name }}</td><td>{{ r.values.code or '自动' }}</td><td>{{ r.values.template }}</td>
+      <td>{{ r.owner_name or '—' }}</td><td>{{ r.values.contact_email }}</td><td>{{ r.values.service_start or '本月' }}</td>
+      <td>{{ r.values.remind_enabled }}</td><td>{{ r.errors | join('；') }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

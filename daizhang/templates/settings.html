@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}设置 · 代账月结工作台{% endblock %}
+{% block content %}
+<div class="page-head"><h1>设置</h1><span class="spacer"></span><a class="btn" href="/settings/audit">操作日志</a></div>
+
+<div class="panel">
+  <h2>基本</h2>
+  <form method="post" action="/settings">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="form-grid">
+      <div class="field"><label>机构名称</label><input type="text" name="firm_name" value="{{ st.firm_name }}"><span class="hint">显示在页面顶部、邮件落款和导出文件里</span></div>
+      <div class="field"><label>标红：离截止 ≤ 几个工作日</label><input type="number" min="0" max="30" name="th_red" value="{{ st.th_red }}"></div>
+      <div class="field"><label>标黄：离截止 ≤ 几个工作日</label><input type="number" min="0" max="30" name="th_yellow" value="{{ st.th_yellow }}"></div>
+      <div class="field"><label>催资料默认截止</label><input type="text" name="rule_collect" value="{{ st.rule_collect }}"><span class="hint">{{ describe_rule(st.rule_collect) }}</span></div>
+      <div class="field"><label>记账默认截止</label><input type="text" name="rule_bookkeep" value="{{ st.rule_bookkeep }}"><span class="hint">{{ describe_rule(st.rule_bookkeep) }}</span></div>
+      <div class="field"><label>结账默认截止</label><input type="text" name="rule_close" value="{{ st.rule_close }}"><span class="hint">{{ describe_rule(st.rule_close) }}</span></div>
+    </div>
+    <p class="small faint">截止规则写法：deadline（申报截止日）、deadline-3wd（截止日前 3 个工作日）、day:5（每月 5 日，遇非工作日提前）、month_end（月末最后一个工作日）、fixed:05-31（固定日期）。改动对之后生成的清单生效。</p>
+    <div class="actions"><button class="primary">保存</button></div>
+  </form>
+</div>
+
+<div class="panel tabs-anchor" id="notify">
+  <h2>推送（每日待办、上传通知）</h2>
+  <form method="post" action="/settings">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="section" value="notify">
+    <div class="field"><label>推送渠道（可多选）</label>
+      <div class="filters">{% for k, v in channels.items() %}<label><input type="checkbox" name="notify_channels" value="{{ k }}" {{ 'checked' if k in on_channels }}> {{ v }}</label>{% endfor %}</div></div>
+    <div class="field" style="margin-top:12px"><label><input type="checkbox" name="upload_notify_enabled" value="1" {{ 'checked' if st.upload_notify_enabled == '1' }}> 客户通过链接上传资料后，马上通知负责会计</label>
+      <span class="hint">走上面勾选的渠道，客户一次提交几个文件只发一条；客户没分配会计时发给管理员。会计可以在“我的账号”里自己关掉。</span></div>
+    <div class="form-grid" style="margin-top:12px">
+      <div class="field"><label>每天推送时间（北京时间）</label><input type="text" name="notify_time" value="{{ st.notify_time }}" placeholder="08:30"></div>
+      <div class="field"><label>提前提醒几个工作日</label><input type="number" min="0" max="20" name="notify_lookahead" value="{{ st.notify_lookahead }}"></div>
+    </div>
+    <h3>邮件（SMTP）</h3>
+    <div class="form-grid">
+      <div class="field"><label>SMTP 服务器</label><input type="text" name="smtp_host" value="{{ st.smtp_host }}" placeholder="smtp.example.com"></div>
+      <div class="field"><label>端口</label><input type="number" name="smtp_port" value="{{ st.smtp_port }}"></div>
+      <div class="field"><label>加密方式</label><select name="smtp_security">
+        <option value="ssl" {{ 'selected' if st.smtp_security == 'ssl' }}>SSL（一般是 465）</option>
+        <option value="starttls" {{ 'selected' if st.smtp_security == 'starttls' }}>STARTTLS（一般是 587）</option>
+        <option value="none" {{ 'selected' if st.smtp_security == 'none' }}>不加密</option></select></div>
+      <div class="field"><label>账号</label><input type="text" name="smtp_user" value="{{ st.smtp_user }}" autocomplete="off"></div>
+      <div class="field"><label>密码或授权码</label><input type="password" name="smtp_password" value="" placeholder="{{ '已设置，留空不改' if st.smtp_password else '' }}" autocomplete="new-password"></div>
+      <div class="field"><label>发件人地址</label><input type="email" name="smtp_from" value="{{ st.smtp_from }}" placeholder="留空用账号"></div>
+    </div>
+    <h3>企业微信、飞书群机器人</h3>
+    <div class="form-grid">
+      <div class="field"><label>企业微信群机器人 Webhook</label><input type="text" name="wecom_webhook" value="{{ st.wecom_webhook }}" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…"></div>
+      <div class="field"><label>飞书群机器人 Webhook</label><input type="text" name="feishu_webhook" value="{{ st.feishu_webhook }}" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/…"></div>
+      <div class="field"><label>飞书签名密钥（开了签名校验才填）</label><input type="password" name="feishu_secret" value="" placeholder="{{ '已设置，留空不改' if st.feishu_secret else '' }}" autocomplete="new-password"></div>
+    </div>
+    <p class="small faint">群机器人会把每位会计的待办分别发一条到群里，上传通知也发到同一个群；会计在“我的账号”里填企业微信 userid 或飞书 open_id，消息里就会 @ 他。</p>
+    <div class="actions"><button class="primary">保存</button></div>
+  </form>
+  <div class="actions">
+    {% for k, v in channels.items() %}
+    <form method="post" action="/settings/test" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="channel" value="{{ k }}"><button>测试{{ v }}</button></form>
+    {% endfor %}
+    <form method="post" action="/settings/send-now" class="inline" data-confirm="马上给所有开启推送的账号发今天的待办？"><input type="hidden" name="csrf" value="{{ csrf }}"><button>立即推送今天的待办</button></form>
+  </div>
+  {% if logs %}
+  <h3>最近推送记录</h3>
+  <div class="table-wrap">
+  <table class="grid">
+    <tr><th>时间</th><th>对象</th><th>渠道</th><th>结果</th><th>说明</th></tr>
+    {% for l in logs %}
+    <tr><td class="nowrap">{{ l.sent_at | dt }}</td><td>{{ l.user.display_name if l.user else '' }}{% if l.client_id %}客户 #{{ l.client_id }}{% endif %}</td>
+      <td>{{ channels.get(l.channel, '催资料邮件' if l.channel == 'client_email' else l.channel) }}</td>
+      <td>{{ {'sent': '已发', 'failed': '失败', 'skipped': '跳过'}.get(l.status, l.status) }}</td><td class="small">{{ l.detail }}</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="panel tabs-anchor" id="remind">
+  <h2>催资料</h2>
+  <form method="post" action="/settings">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="section" value="remind">
+    <div class="form-grid">
+      <div class="field"><label>&nbsp;</label><label><input type="checkbox" name="client_remind_enabled" value="1" {{ 'checked' if st.client_remind_enabled == '1' }}> 开启自动催资料</label>
+        <span class="hint">只发给在档案里勾了“自动催资料”、填了联系邮箱、资料没齐的客户</span></div>
+      <div class="field"><label>每月哪几天催</label><input type="text" name="client_remind_days" value="{{ st.client_remind_days }}" placeholder="1,3,5"><span class="hint">遇非工作日顺延；和每日待办同一时间发</span></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label>催资料文案</label>
+      <textarea name="remind_template" rows="6">{{ st.remind_template }}</textarea>
+      <span class="hint">可用占位：{% for p in placeholders %}{{ '{' ~ p ~ '}' }}{% if not loop.last %}、{% endif %}{% endfor %}。必须包含 {链接}；{截止} 会显示为“在12月4日前”，过了截止日显示为“尽快”</span></div>
+    {% if not base_url %}<p class="small" style="color:var(--yellow)">还没有配置对外访问地址（base_url），自动催资料不会发出。部署到外网后在配置文件里填写，见 docs/部署.md。</p>{% endif %}
+    <div class="actions"><button class="primary">保存</button></div>
+  </form>
+</div>
+
+<div class="panel tabs-anchor" id="backup">
+  <h2>备份</h2>
+  <form method="post" action="/settings" class="filters">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="section" value="backup">
+    <label><input type="checkbox" name="backup_enabled" value="1" {{ 'checked' if st.backup_enabled == '1' }}> 每天 00:20 自动备份</label>
+    <label>保留最近</label><input type="number" name="backup_keep" min="1" max="365" value="{{ st.backup_keep }}" style="width:80px"><label>份</label>
+    <button>保存</button>
+  </form>
+  <div class="actions">
+    <form method="post" action="/settings/backup" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">立即备份</button></form>
+    <span class="small faint">备份在数据目录的 backups 里，包含数据库、客户资料和登录密钥，请妥善保管。恢复方法见 docs/部署.md。</span>
+  </div>
+  {% if backups %}
+  <div class="table-wrap" style="margin-top:12px">
+  <table class="grid">
+    <tr><th>文件</th><th>大小</th><th>时间</th><th></th></tr>
+    {% for b in backups %}
+    <tr><td>{{ b.name }}</td><td class="nowrap">{{ '%.1f' | format(b.size / 1024 / 1024) }} MB</td><td class="nowrap">{{ b.created | dt }}</td>
+      <td class="right"><a class="btn btn-sm" href="/settings/backups/{{ b.name | urlencode }}">下载</a></td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="panel tabs-anchor" id="users">
+  <h2>账号</h2>
+  {% if new_pw %}
+  <div class="note" style="margin-bottom:12px">
+    {{ new_pw.username }} 的临时密码：<input id="newpw" type="text" value="{{ new_pw.password }}" readonly style="width:160px"> <button type="button" data-copy="newpw">复制</button>
+    <div class="small muted">只显示这一次。对方第一次登录后会要求改密码。</div>
+  </div>
+  {% endif %}
+  <div class="table-wrap">
+  <table class="grid">
+    <tr><th>用户名</th><th>显示名</th><th>邮箱</th><th>角色</th><th>状态</th><th></th></tr>
+    {% for u in users %}
+    <tr>
+      <td>{{ u.username }}</td><td>{{ u.display_name }}</td><td>{{ u.email or '—' }}</td>
+      <td>
+        <form method="post" action="/settings/users/{{ u.id }}" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="role">
+          <select name="role" onchange="this.form.submit()">
+            <option value="accountant" {{ 'selected' if u.role == 'accountant' }}>会计（只看自己的客户）</option>
+            <option value="admin" {{ 'selected' if u.role == 'admin' }}>管理员（看全部）</option>
+          </select>
+        </form>
+      </td>
+      <td>{{ '正常' if u.active else '已停用' }}</td>
+      <td class="right nowrap">
+        <form method="post" action="/settings/users/{{ u.id }}" class="inline" data-confirm="重置 {{ u.display_name }} 的密码？">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="sm" name="action" value="reset">重置密码</button></form>
+        {% if u.id != user.id %}
+        <form method="post" action="/settings/users/{{ u.id }}" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          {% if u.active %}<button class="sm danger" name="action" value="disable">停用</button>{% else %}<button class="sm" name="action" value="enable">启用</button>{% endif %}
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <h3>新建账号</h3>
+  <form method="post" action="/settings/users" class="filters">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="text" name="username" placeholder="用户名" required>
+    <input type="text" name="display_name" placeholder="显示名">
+    <input type="email" name="email" placeholder="邮箱">
+    <select name="role"><option value="accountant">会计</option><option value="admin">管理员</option></select>
+    <button>新建</button>
+    <span class="small faint">系统生成临时密码</span>
+  </form>
+</div>
+
+<div class="panel tabs-anchor" id="taxes">
+  <h2>税种</h2>
+  <div class="table-wrap">
+  <table class="grid">
+    <tr><th>代码</th><th>名称</th><th>可选周期</th><th>默认截止</th><th>年度申报月</th><th></th></tr>
+    {% for t in taxes %}
+    <tr><td>{{ t.code }}</td><td>{{ t.name }}</td>
+      <td>{% for p in t.periods.split(',') %}{{ period_names.get(p, p) }}{% if not loop.last %}、{% endif %}{% endfor %}</td>
+      <td>{{ describe_rule(t.due_rule) }}</td><td>{{ t.annual_month or '' }}</td><td class="faint small">{{ '内置' if t.builtin else '自定义' }}</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  <h3>添加自定义税种</h3>
+  <form method="post" action="/settings/tax-kinds" class="filters">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="text" name="code" placeholder="代码，如 disab" required style="width:120px">
+    <input type="text" name="name" placeholder="名称，如 残疾人就业保障金" required>
+    <label><input type="checkbox" name="periods" value="month"> 月</label>
+    <label><input type="checkbox" name="periods" value="quarter"> 季</label>
+    <label><input type="checkbox" name="periods" value="year"> 年</label>
+    <input type="text" name="due_rule" value="deadline" style="width:120px" title="截止规则">
+    <input type="number" name="annual_month" min="1" max="12" placeholder="年度申报月" style="width:110px">
+    <button>添加</button>
+  </form>
+</div>
+{% endblock %}

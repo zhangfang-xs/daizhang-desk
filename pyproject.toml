@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "daizhang-desk"
+version = "0.3.0"
+description = "代账月结工作台：多客户月度资料、记账、申报、结账看板，按中国征期倒排提醒"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "zhangfang-xs (账房先生)" }]
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.121",  # 需要 Depends(scope=...)
+    "uvicorn>=0.29",
+    "sqlalchemy>=2.0",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    "itsdangerous>=2.1",
+    "openpyxl>=3.1",
+    "apscheduler>=3.10,<4",
+    "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.5"]
+
+[project.scripts]
+daizhang = "daizhang.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["daizhang*"]
+
+[tool.setuptools.package-data]
+daizhang = ["data/*.json", "data/calendar/*.json", "templates/*.html", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B008"]

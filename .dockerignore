@@ -1,0 +1,13 @@
+.git
+.github
+.venv
+venv
+data
+tests
+docs
+scripts
+**/__pycache__
+*.pyc
+*.db
+.claude
+开发记录

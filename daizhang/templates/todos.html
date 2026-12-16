@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macros.html" import task_rows %}
+{% block title %}我的待办 · 代账月结工作台{% endblock %}
+{% block content %}
+<div class="page-head"><h1>我的待办</h1><span class="muted">{{ today | md }}，共 {{ total }} 项未完成{% if user.is_admin %}（管理员看全部客户）{% endif %}</span></div>
+{% set statuses = ['todo', 'doing', 'received', 'done', 'na'] %}
+{% for name, items in groups %}{% if items %}
+<div class="panel">
+  <h2>{{ name }}（{{ items | length }}）</h2>
+  {{ task_rows(items, csrf, '/todos', statuses, show_client=True) }}
+</div>
+{% endif %}{% endfor %}
+{% if not total %}<div class="panel empty">没有未完成的事项。</div>{% endif %}
+{% endblock %}

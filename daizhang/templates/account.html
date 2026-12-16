@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}我的账号 · 代账月结工作台{% endblock %}
+{% block content %}
+<div class="page-head"><h1>我的账号</h1></div>
+<div class="panel" style="max-width:640px">
+  <form method="post" action="/account">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="form-grid">
+      <div class="field"><label>用户名</label><input type="text" value="{{ user.username }}" disabled></div>
+      <div class="field"><label>显示名</label><input type="text" name="display_name" value="{{ user.display_name }}"></div>
+      <div class="field"><label>邮箱</label><input type="email" name="email" value="{{ user.email }}">
+        <span class="hint">每日待办、上传通知发到这里</span></div>
+      <div class="field"><label>企业微信 userid</label><input type="text" name="wecom_id" value="{{ user.wecom_id }}">
+        <span class="hint">填了以后，企业微信群里的待办和上传通知会 @ 你</span></div>
+      <div class="field"><label>飞书 open_id</label><input type="text" name="feishu_id" value="{{ user.feishu_id }}" placeholder="ou_ 开头">
+        <span class="hint">填了以后，飞书群里的待办和上传通知会 @ 你</span></div>
+      <div class="field"><label>&nbsp;</label>
+        <label><input type="checkbox" name="notify_enabled" value="1" {{ 'checked' if user.notify_enabled }}> 接收每日待办推送</label>
+        <label><input type="checkbox" name="upload_notify" value="1" {{ 'checked' if user.upload_notify }}> 客户上传资料后马上通知我</label></div>
+    </div>
+    <div class="actions"><button class="primary">保存</button><a class="btn" href="/account/password">修改密码</a></div>
+  </form>
+</div>
+{% endblock %}

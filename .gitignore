@@ -1,0 +1,28 @@
+# 运行时数据（数据库、上传文件、日志）
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# 本地配置
+config.toml
+.env
+.privacy-words.txt
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# 内部开发记录
+/开发记录/
+
+# 本机开发工具配置
+/.claude/

@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% from "_macros.html" import task_rows %}
+{% block title %}{{ c.display_name }} · 代账月结工作台{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ c.name }}</h1>
+  <span class="muted">{{ c.code }} · {{ taxpayer_types.get(c.taxpayer_type, '') }}{% if c.owner %} · {{ c.owner.display_name }}{% endif %}</span>
+  {% if c.status != 'active' %}<span class="tag">已暂停服务</span>{% endif %}
+  <span class="spacer"></span>
+  <a class="btn" href="/board?month={{ wm }}#c{{ c.id }}">回看板</a>
+</div>
+
+<div class="panel">
+  <h2>月度进度</h2>
+  <div class="history">
+    {% for m, done, total in history %}
+    <a href="/clients/{{ c.id }}?month={{ m }}" class="{{ 'on' if m == wm }}">
+      <div>{{ m.label }}</div>
+      <div class="small {{ 'faint' if not total }}">{% if total %}{{ done }}/{{ total }}{% if done == total %} 完成{% endif %}{% else %}无清单{% endif %}</div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="page-head" style="margin-bottom:8px">
+    <h2 style="margin:0">{{ wm.label }} 事项</h2>
+    <span class="spacer"></span>
+    <form method="post" action="/clients/{{ c.id }}/regenerate" class="inline" data-confirm="按当前税种配置重排 {{ wm.label }} 清单：补上缺的，删掉配置里已没有且没动过的，更新未完成事项的截止日。继续？">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ wm }}">
+      <button class="sm">重排本月清单</button>
+    </form>
+    <form method="post" action="/clients/{{ c.id }}/bulk" class="inline" data-confirm="把 {{ wm.label }} 的事项全部标为已完成？（本月不适用的保持不变）">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ wm }}">
+      <input type="hidden" name="status" value="done"><input type="hidden" name="next" value="{{ back }}">
+      <button class="sm">本月全部完成</button>
+    </form>
+  </div>
+  {% if tasks %}{{ task_rows(tasks, csrf, back, statuses) }}{% else %}<p class="muted">这个月没有清单。可以点“重排本月清单”生成。</p>{% endif %}
+</div>
+
+<div class="panel tabs-anchor" id="remind">
+  <h2>催资料</h2>
+  {% if missing %}
+  <p>{{ wm.label }}还缺：{% for t in missing %}{{ t.title.replace('催资料：', '') }}{% if not loop.last %}、{% endif %}{% endfor %}</p>
+  {% if remind_text %}
+  <textarea id="remindtext" class="remind-text" readonly>{{ remind_text }}</textarea>
+  <div class="actions" style="margin-top:8px"><button type="button" data-copy="remindtext">复制文案</button><span class="small faint">复制后发微信、短信都可以</span></div>
+  {% endif %}
+  <div class="actions">
+    <form method="post" action="/remind/texts" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ wm }}"><input type="hidden" name="client_id" value="{{ c.id }}">
+      <button class="primary">生成催资料文案</button>
+    </form>
+    <form method="post" action="/remind/email" class="inline" data-confirm="给 {{ c.contact_email or '（未填邮箱）' }} 发催资料邮件？">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ wm }}"><input type="hidden" name="client_id" value="{{ c.id }}">
+      <input type="hidden" name="next" value="/clients/{{ c.id }}?month={{ wm }}#remind">
+      <button {{ 'disabled' if not c.contact_email }}>发邮件给客户</button>
+    </form>
+    <span class="small faint">{% if c.contact_email %}发到 {{ c.contact_email }}{% else %}没有填写联系邮箱{% endif %}{% if c.remind_enabled %} · 已开自动催资料{% endif %}</span>
+  </div>
+  {% if local_base %}<p class="small" style="color:var(--yellow)">提示：现在的链接是本机地址，只有这台电脑能打开。要发给客户，需要部署到外网并在配置里填写对外访问地址（见 docs/部署.md）。</p>{% endif %}
+  {% else %}
+  <p class="muted">{{ wm.label }}的资料已经齐了（或本月没有要催的资料）。</p>
+  {% endif %}
+</div>
+
+<div class="panel tabs-anchor" id="links">
+  <h2>客户上传链接</h2>
+  <form method="post" action="/clients/{{ c.id }}/links" class="filters">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>申报月</label><input type="month" name="month" value="{{ wm }}">
+    <button>生成或沿用链接</button>
+    <span class="small faint">客户免登录，只能往这一户、这个月上传；同一个月有有效链接时直接沿用</span>
+  </form>
+  {% if links %}
+  <div class="table-wrap" style="margin-top:12px">
+  <table class="grid">
+    <tr><th>申报月</th><th>链接</th><th>有效期至</th><th>状态</th><th></th></tr>
+    {% for l in links %}{% set valid = not l.revoked_at and l.expires_at > now %}
+    <tr>
+      <td class="nowrap">{{ l.work_month }}</td>
+      <td>{% if valid and link_urls[l.id] %}<div class="copy-box"><input id="lk{{ l.id }}" type="text" value="{{ link_urls[l.id] }}" readonly><button type="button" class="sm" data-copy="lk{{ l.id }}">复制</button></div>
+        {% elif valid %}<span class="faint small">旧版链接，不能再显示；需要时重新生成</span>{% else %}<span class="faint">—</span>{% endif %}</td>
+      <td class="nowrap">{{ l.expires_at | dt }}</td>
+      <td class="nowrap">{% if l.revoked_at %}<span class="faint">已作废</span>{% elif l.expires_at <= now %}<span class="faint">已过期</span>{% else %}有效{% endif %}</td>
+      <td class="right">{% if valid %}
+        <form method="post" action="/links/{{ l.id }}/revoke" class="inline" data-confirm="作废后客户就打不开这个链接了。继续？">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="sm danger">作废</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="panel tabs-anchor" id="docs">
+  <h2>资料</h2>
+  <form method="post" action="/clients/{{ c.id }}/upload" enctype="multipart/form-data" class="filters" style="margin-bottom:12px">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="month" name="month" value="{{ wm }}" aria-label="申报月">
+    <select name="doc_kind" aria-label="资料类别">{% for code, d in docs.items() %}<option value="{{ code }}">{{ d.name }}</option>{% endfor %}</select>
+    <input type="file" name="files" multiple>
+    <input type="text" name="note" placeholder="备注">
+    <button>会计上传</button>
+  </form>
+  {% if documents %}
+  <div class="table-wrap">
+  <table class="grid">
+    <tr><th>所属期</th><th>类别</th><th>文件</th><th>大小</th><th>来源</th><th>时间</th><th>备注</th><th></th></tr>
+    {% for d in documents %}
+    <tr>
+      <td class="nowrap">{{ belong_label(d.belong_period) }}</td>
+      <td class="nowrap">{{ docs[d.doc_kind].name if d.doc_kind in docs else d.doc_kind }}</td>
+      <td><a href="/documents/{{ d.id }}">{{ d.original_name }}</a></td>
+      <td class="nowrap">{{ (d.size / 1024) | round(1) }} KB</td>
+      <td class="nowrap">{{ '客户上传' if d.source == 'link' else '会计上传' }}</td>
+      <td class="nowrap">{{ d.uploaded_at | dt }}</td>
+      <td>{{ d.note }}</td>
+      <td class="right"><form method="post" action="/documents/{{ d.id }}/delete" class="inline" data-confirm="删除 {{ d.original_name }}？文件会移到数据目录的回收站。">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="sm danger">删除</button></form></td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}<p class="muted">还没有资料。</p>{% endif %}
+</div>
+
+<div class="panel">
+  <h2>税种和资料配置</h2>
+  <div class="table-wrap">
+  <table class="grid">
+    <tr><th>类型</th><th>项目</th><th>周期</th><th>截止规则</th><th>生效</th><th></th></tr>
+    {% for it in c.items %}
+    <tr>
+      <td class="nowrap">{{ '报税' if it.item_type == 'file' else '催资料' }}</td>
+      <td>{% if it.item_type == 'file' %}{{ taxes[it.ref_code].name if it.ref_code in taxes else it.ref_code }}{% else %}{{ docs[it.ref_code].name if it.ref_code in docs else it.ref_code }}{% endif %}</td>
+      <td>{{ period_names.get(it.period, it.period) }}</td>
+      <td class="muted">{% if it.due_rule %}{{ describe_rule(it.due_rule) }}{% elif it.item_type == 'file' and it.ref_code in taxes %}{{ describe_rule(taxes[it.ref_code].due_rule) }}{% else %}默认{% endif %}</td>
+      <td class="muted small">{% if it.active_from %}{{ it.active_from }} 起{% endif %}{% if it.active_to %} 到 {{ it.active_to }}{% endif %}</td>
+      <td class="right"><form method="post" action="/clients/{{ c.id }}/items/{{ it.id }}/delete" class="inline" data-confirm="删除这一项？已生成的月份不受影响。">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="sm danger">删除</button></form></td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <h3>添加</h3>
+  <form method="post" action="/clients/{{ c.id }}/items/add" class="filters">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <select name="item_type" id="item_type">
+      <option value="file">报税</option><option value="collect">催资料</option>
+    </select>
+    <select name="ref_code" id="ref_code">
+      <optgroup label="税种" data-type="file">{% for code, t in taxes.items() %}<option value="{{ code }}">{{ t.name }}</option>{% endfor %}</optgroup>
+      <optgroup label="资料" data-type="collect">{% for code, d in docs.items() %}<option value="{{ code }}">{{ d.name }}</option>{% endfor %}</optgroup>
+    </select>
+    <select name="period"><option value="month">按月</option><option value="quarter">按季</option><option value="year">按年</option></select>
+    <input type="text" name="due_rule" placeholder="截止规则（留空用默认）" title="例：deadline、deadline-3wd、day:5、month_end、fixed:05-31">
+    <input type="month" name="active_from" title="从哪个申报月起（留空即从现在起）">
+    <button>添加</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>客户档案</h2>
+  <form method="post" action="/clients/{{ c.id }}/edit">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="form-grid">
+      <div class="field"><label>客户名称</label><input type="text" name="name" value="{{ c.name }}" required></div>
+      <div class="field"><label>简称</label><input type="text" name="short_name" value="{{ c.short_name }}"></div>
+      <div class="field"><label>统一社会信用代码</label><input type="text" name="credit_code" value="{{ c.credit_code }}"></div>
+      <div class="field"><label>纳税人类型</label><select name="taxpayer_type">{% for k, v in taxpayer_types.items() %}<option value="{{ k }}" {{ 'selected' if k == c.taxpayer_type }}>{{ v }}</option>{% endfor %}</select>
+        <span class="hint">只是标记；税种要在上面的配置里改</span></div>
+      {% if user.is_admin %}
+      <div class="field"><label>负责会计</label><select name="owner_user_id"><option value="">暂不分配</option>
+        {% for o in owners %}<option value="{{ o.id }}" {{ 'selected' if o.id == c.owner_user_id }}>{{ o.display_name }}</option>{% endfor %}</select></div>
+      {% endif %}
+      <div class="field"><label>联系人</label><input type="text" name="contact_name" value="{{ c.contact_name }}"></div>
+      <div class="field"><label>联系电话</label><input type="text" name="contact_phone" value="{{ c.contact_phone }}"></div>
+      <div class="field"><label>联系邮箱</label><input type="email" name="contact_email" value="{{ c.contact_email }}"></div>
+      <div class="field"><label>开始服务</label><input type="month" name="service_start" value="{{ c.service_start or '' }}"></div>
+      <div class="field"><label>结束服务</label><input type="month" name="service_end" value="{{ c.service_end or '' }}"><span class="hint">留空表示一直服务</span></div>
+      <div class="field"><label>记账截止规则</label><input type="text" name="bookkeep_rule" value="{{ c.bookkeep_rule or '' }}" placeholder="留空用默认"></div>
+      <div class="field"><label>结账截止规则</label><input type="text" name="close_rule" value="{{ c.close_rule or '' }}" placeholder="留空用默认"></div>
+      <div class="field"><label>&nbsp;</label><label><input type="checkbox" name="remind_enabled" value="1" {{ 'checked' if c.remind_enabled }}> 自动催资料（发到联系邮箱）</label></div>
+      <div class="field"><label>状态</label><select name="status"><option value="active" {{ 'selected' if c.status == 'active' }}>服务中</option><option value="paused" {{ 'selected' if c.status == 'paused' }}>暂停（不再生成清单）</option></select></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label>备注</label><textarea name="notes">{{ c.notes }}</textarea></div>
+    <div class="actions"><button class="primary">保存档案</button></div>
+  </form>
+  <p class="small faint">截止规则写法：deadline（申报截止日）、deadline-3wd（截止日前 3 个工作日）、day:5（每月 5 日）、month_end（月末）、fixed:05-31（固定日期）。</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var type = document.getElementById('item_type'), ref = document.getElementById('ref_code');
+  function sync() {
+    Array.prototype.forEach.call(ref.querySelectorAll('optgroup'), function (g) {
+      var on = g.getAttribute('data-type') === type.value;
+      g.hidden = !on; g.disabled = !on;
+    });
+    var first = ref.querySelector('optgroup[data-type="' + type.value + '"] option');
+    if (first && ref.selectedOptions[0] && ref.selectedOptions[0].parentNode.disabled) ref.value = first.value;
+  }
+  type.addEventListener('change', sync); sync();
+})();
+</script>
+{% endblock %}
