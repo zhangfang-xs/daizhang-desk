@@ -14,7 +14,7 @@ MAX_BYTES = 4096  # 企业微信 markdown 内容上限
 
 
 def build_markdown(recipient: Recipient, d: Digest) -> str:
-    lines = [f"**{d.today:%m月%d日}待办 · {recipient.name}**"]
+    lines = [f"**{d.today:%m}月{d.today:%d}日待办 · {recipient.name}**"]
     if recipient.wecom_id:
         lines[0] += f" <@{recipient.wecom_id}>"
     colors = {"已过期": "warning", "今天到期": "warning", "近期到期": "comment"}

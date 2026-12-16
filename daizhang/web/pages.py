@@ -573,7 +573,7 @@ def calendar_set_deadline(request: Request, year: int = Form(...), month: int = 
             row.deadline = d
             row.source = source.strip() or row.source
         services.audit(db, user, "设官方征期", f"{year}-{month:02d}", d.isoformat())
-        flash(request, f"{year} 年 {month} 月征期设为 {d:%m月%d日}")
+        flash(request, f"{year} 年 {month} 月征期设为 {d:%m}月{d:%d}日")
     db.flush()
     n = _refresh_after_calendar_change(db, year)
     if n:

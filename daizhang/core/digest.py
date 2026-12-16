@@ -7,6 +7,11 @@ from datetime import date
 from html import escape
 
 
+def cn_date(d: date) -> str:
+    """2026年12月10日。不用 strftime 拼中文：Windows 上 Python 3.11 会报 UnicodeEncodeError。"""
+    return f"{d:%Y}年{d:%m}月{d:%d}日"
+
+
 @dataclass(frozen=True)
 class DigestItem:
     client: str
@@ -43,7 +48,7 @@ class Digest:
             parts.append(f"今天到期 {len(self.due_today)}")
         if self.upcoming:
             parts.append(f"近期 {len(self.upcoming)}")
-        head = f"{self.today:%m月%d日}待办"
+        head = f"{self.today:%m}月{self.today:%d}日待办"
         return f"{head}：{'，'.join(parts)}" if parts else head
 
     def sections(self):
@@ -54,7 +59,7 @@ class Digest:
         ]
 
     def to_text(self) -> str:
-        lines = [f"{self.recipient}，你好：", "", f"{self.today:%Y年%m月%d日} 待办如下。", ""]
+        lines = [f"{self.recipient}，你好：", "", f"{cn_date(self.today)} 待办如下。", ""]
         for name, items in self.sections():
             if not items:
                 continue
@@ -71,7 +76,7 @@ class Digest:
         parts = [
             '<div style="font-family:-apple-system,Segoe UI,Microsoft YaHei,sans-serif;font-size:14px;color:#1f2329">',
             f"<p>{escape(self.recipient)}，你好：</p>",
-            f"<p>{self.today:%Y年%m月%d日} 待办如下。</p>",
+            f"<p>{cn_date(self.today)} 待办如下。</p>",
         ]
         colors = {"已过期": "#d83931", "今天到期": "#d83931", "近期到期": "#c27c0e"}
         for name, items in self.sections():
